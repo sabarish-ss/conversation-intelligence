@@ -1,12 +1,13 @@
 # Conversation Intelligence System
 
-Convert raw multi-speaker meeting audio into speaker-attributed transcripts, structured `MeetingRecord` JSON, calibrated judge scores, and spoken audio summaries.
+Convert raw multi-speaker meeting audio into speaker-attributed transcripts, structured `MeetingRecord` JSON via LangGraph and Gemini 3.8 Flash (`google_genai:gemini-3.8-flash`), calibrated judge scores, and spoken audio summaries.
 
 ## Quick Start
 - **Notebook:** [`notebook.ipynb`](./notebook.ipynb)
 - **Runtime:** **T4 GPU** required for Whisper and speaker diarization
-- **Run Modes:** `QUICK_RUN = True` (2 min audio, whisper-small) | `QUICK_RUN = False` (10 min audio, small vs large-v3, 2/5/10s chunks)
-- **Data Source:** AMI Meeting Corpus (`load_ami_meeting`) or custom uploaded audio file
+- **LLM & Stack:** `google_genai:gemini-3.8-flash` (`langchain-google-genai`, `langgraph`), `faster-whisper`, `pyannote.audio`, `gTTS`
+- **Colab Auth:** Reads `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) and `HF_TOKEN` automatically from Colab Secrets
+- **Run Modes:** `QUICK_RUN = True` (2 min audio) | `QUICK_RUN = False` (10 min audio, small vs large-v3, 2/5/10s chunks)
 
 ## Architecture & Decision Flowchart
 
@@ -15,7 +16,8 @@ Convert raw multi-speaker meeting audio into speaker-attributed transcripts, str
                                    │
                                    ▼
                  ┌───────────────────────────────────┐
-                 │  Step 0-1: T4 Setup & Audio Load  │
+                 │  Step 0-1: Auth, T4 & Audio Load  │
+                 │  • load_gemini_key() + HF_TOKEN   │
                  │  • AMI split or local upload      │
                  └─────────────────┬─────────────────┘
                                    │
@@ -37,9 +39,9 @@ Convert raw multi-speaker meeting audio into speaker-attributed transcripts, str
               └─────────────────────┬──────────────────────┘
                                     ▼
                  ┌───────────────────────────────────┐
-                 │  Step 5: Structured Extraction    │
-                 │  • Pydantic: MeetingRecord        │
-                 │  • Decisions + ActionItem list    │
+                 │  Step 5: LangGraph Text Track     │
+                 │  • StateGraph extract_record()    │
+                 │  • gemini-3.8-flash MeetingRecord │
                  └─────────────────┬─────────────────┘
                                    │
                                    ▼
@@ -62,8 +64,3 @@ Convert raw multi-speaker meeting audio into speaker-attributed transcripts, str
                                    ▼
                  ● Step 9: Record Winner in Decision Log
 ```
-
-## Key Decisions Captured
-- **STT Trade-off:** `whisper-small` speed vs. `large-v3` WER reduction for batch vs. live use cases.
-- **Chunking Trade-off:** Real-time latency vs. word-error-rate degradation at 2s, 5s, and 10s boundaries.
-- **Eval Calibration:** Align automated `JudgeScore` rankings with human 1–5 ratings before trusting auto-evals.
