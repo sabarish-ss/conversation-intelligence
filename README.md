@@ -1,6 +1,69 @@
-# Conversation Intelligence
+# Conversation Intelligence System
 
-Speech/transcript analysis, diarization, and structured insight extraction.
+Convert raw multi-speaker meeting audio into speaker-attributed transcripts, structured `MeetingRecord` JSON, calibrated judge scores, and spoken audio summaries.
 
-## Notebook
-- [`03_conversation_intelligence.ipynb`](./03_conversation_intelligence.ipynb)
+## Quick Start
+- **Notebook:** [`notebook.ipynb`](./notebook.ipynb)
+- **Runtime:** **T4 GPU** required for Whisper and speaker diarization
+- **Run Modes:** `QUICK_RUN = True` (2 min audio, whisper-small) | `QUICK_RUN = False` (10 min audio, small vs large-v3, 2/5/10s chunks)
+- **Data Source:** AMI Meeting Corpus (`load_ami_meeting`) or custom uploaded audio file
+
+## Architecture & Decision Flowchart
+
+```text
+                        ● Start: notebook.ipynb
+                                   │
+                                   ▼
+                 ┌───────────────────────────────────┐
+                 │  Step 0-1: T4 Setup & Audio Load  │
+                 │  • AMI split or local upload      │
+                 └─────────────────┬─────────────────┘
+                                   │
+         Batch Mode ───────────────┴─────────────── Live Streaming Sim (Step 7)
+              │                                            │
+              ▼                                            ▼
+ ┌─────────────────────────┐                  ┌─────────────────────────┐
+ │ Step 2: Whisper Eval    │                  │ Chunk audio: 2s / 5s /10s│
+ │ • small vs large-v3     │                  │ Measure chunk-edge WER  │
+ │ • Compute WER + runtime │                  │ Fix: overlap / batch    │
+ └────────────┬────────────┘                  └────────────┬────────────┘
+              │                                            │
+              ▼                                            │
+ ┌─────────────────────────┐                               │
+ │ Step 3-4: Diarization   │                               │
+ │ • Extract speaker turns │                               │
+ │ • assign_speakers()     │                               │
+ └────────────┬────────────┘                               │
+              └─────────────────────┬──────────────────────┘
+                                    ▼
+                 ┌───────────────────────────────────┐
+                 │  Step 5: Structured Extraction    │
+                 │  • Pydantic: MeetingRecord        │
+                 │  • Decisions + ActionItem list    │
+                 └─────────────────┬─────────────────┘
+                                   │
+                                   ▼
+                 ┌───────────────────────────────────┐
+                 │  Step 6: LLM Judge Calibration    │
+                 │  • JudgeScore (1-5) vs Human      │
+                 └─────────────────┬─────────────────┘
+                                   │
+         |Judge - Human| <= 1? ────┴──── Gap > 1?
+                  │                             │
+                  ▼                             ▼
+       [ ✔ Judge Calibrated ]     [ ✖ Tighten Rubric (2 vs 5) ]
+                  │                             │
+                  └──────────────┬──────────────┘
+                                 ▼
+                 ┌───────────────────────────────────┐
+                 │  Step 8: Text-to-Speech Output    │
+                 │  • gTTS speaks summary back       │
+                 └─────────────────┬─────────────────┘
+                                   ▼
+                 ● Step 9: Record Winner in Decision Log
+```
+
+## Key Decisions Captured
+- **STT Trade-off:** `whisper-small` speed vs. `large-v3` WER reduction for batch vs. live use cases.
+- **Chunking Trade-off:** Real-time latency vs. word-error-rate degradation at 2s, 5s, and 10s boundaries.
+- **Eval Calibration:** Align automated `JudgeScore` rankings with human 1–5 ratings before trusting auto-evals.
