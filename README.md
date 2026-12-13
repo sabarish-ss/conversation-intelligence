@@ -1,9 +1,11 @@
 # Conversation Intelligence System
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sabarish-ss/conversation-intelligence/blob/main/notebook.ipynb)
+
 Convert raw multi-speaker meeting audio into speaker-attributed transcripts, structured `MeetingRecord` JSON via LangGraph and Gemini 3.8 Flash (`google_genai:gemini-3.8-flash`), calibrated judge scores, and spoken audio summaries.
 
 ## Quick Start
-- **Notebook:** [`notebook.ipynb`](./notebook.ipynb)
+- **Notebook:** [`notebook.ipynb`](./notebook.ipynb) | [Open directly in Google Colab](https://colab.research.google.com/github/sabarish-ss/conversation-intelligence/blob/main/notebook.ipynb)
 - **Runtime:** **T4 GPU** required for Whisper and speaker diarization
 - **LLM & Stack:** `google_genai:gemini-3.8-flash` (`langchain-google-genai`, `langgraph`), `faster-whisper`, `pyannote.audio`, `gTTS`
 - **Colab Auth:** Reads `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) and `HF_TOKEN` automatically from Colab Secrets
